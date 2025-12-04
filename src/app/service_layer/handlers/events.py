@@ -12,8 +12,52 @@ from domain.services.rental_service import RentalDomainService
 
 from service_layer.uow import AsyncAbstractBillingUoW
 
+from adapters.kafka.producers import get_event_publisher
+
+from adapters.kafka.schemas import SlotsReservedEvent, RentalSuccesEvent
+
 
 logger = logging.getLogger(__name__)
+
+
+# reservation
+async def slots_reserved(event: SlotsReserved, uow) -> None:
+    service = RentalDomainService(uow=uow)
+    await service.start_rental(
+        user_id=event.user_id,
+        vm_id=event.vm_id,
+        cost_per_hour=CostPerHour(1),  # Стоимость можно установить позже
+        slots=event.slots,
+    )
+
+
+# async def publish_rental_sucscess(event: SlotsReserved, uow) -> None:
+#     logger.info(
+#         f"Slot: {event.slots} for user {event.user_id} on VM {event.vm_id} reserved"
+#     )
+#     publisher = await get_event_publisher()
+#     pub_event = SlotsReservedEvent(
+#         user_id=str(event.user_id.value),
+#         vm_id=event.vm_id.value,
+#         slots=event.slots.value,
+#         reservation_id=str(event.reservation_id.value),
+#         message_name="SlotsReserved",
+#     )
+#     await publisher.publish_slots_reserved(pub_event)
+
+
+async def publish_rental_sucscess(event: RentalCreated, uow) -> None:
+    logger.info(
+        f"Rental: {event.rental_id} for user {event.user_id} on VM {event.vm_id} created"
+    )
+    publisher = await get_event_publisher()
+    pub_event = RentalSuccesEvent(
+        user_id=str(event.user_id.value),
+        vm_id=str(event.vm_id.value),
+        rental_id=str(event.rental_id.value),
+        message_name="RentalCreated",
+    )
+    await publisher.publish_rental_created(pub_event)
 
 
 async def log_user_limits_created(
@@ -40,16 +84,6 @@ async def log_rental_started(event: RentalCreated, uow) -> None:
     logger.info(
         f"Rental started: {event.rental_id} for user {event.user_id}, "
         f"VM {event.vm_id}, slots: {event.slots}"
-    )
-
-
-async def slots_reserved(event: SlotsReserved, uow) -> None:
-    service = RentalDomainService(uow=uow)
-    await service.start_rental(
-        user_id=event.user_id,
-        vm_id=event.vm_id,
-        cost_per_hour=CostPerHour(1),  # Стоимость можно установить позже
-        slots=event.slots,
     )
 
 

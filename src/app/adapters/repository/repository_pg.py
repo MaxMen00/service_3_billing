@@ -263,6 +263,23 @@ class AsyncPgRentalRepository(AsyncRentalRepository):
             slots=LimitValue(record["slots"]),
         )
 
+    async def _get_for_vm_id(self, vm_id: VMId) -> Optional[RentalAggregate]:
+        record = await self.connection.fetchrow(
+            "SELECT * FROM rentals WHERE vm_id = $1", str(vm_id.value)
+        )
+        if not record:
+            return None
+
+        return RentalAggregate(
+            rental_id=RentalId(record["id"]),
+            user_id=UserId(record["user_id"]),
+            vm_id=VMId(record["vm_id"]),
+            cost_per_hour=CostPerHour(record["cost_per_hour"]),
+            # start_time=_to_naive_utc(record["start_time"]),
+            start_time=record["start_time"],
+            slots=LimitValue(record["slots"]),
+        )
+
     async def _add(self, agg: RentalAggregate) -> None:
         await self.connection.execute(
             """

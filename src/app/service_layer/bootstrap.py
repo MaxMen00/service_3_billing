@@ -48,6 +48,7 @@ def create_message_bus(
             events.log_rental_started,
             events.notify_rental_started,
             events.rental_started,
+            events.publish_rental_sucscess,
         ],
         RentalEnded: [events.rental_ended],
         RentalCreationFailed: [events.rental_creation_failed],

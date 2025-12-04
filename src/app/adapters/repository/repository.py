@@ -84,6 +84,12 @@ class AsyncRentalRepository(ABC):
             self.seen.add(agg)
         return agg
 
+    async def get_for_vm_id(self, vm_id: VMId) -> Optional[RentalAggregate]:
+        agg = await self._get(vm_id)
+        if agg:
+            self.seen.add(agg)
+        return agg
+
     async def update(self, agg: RentalAggregate) -> None:
         await self._update(agg)
         self.seen.add(agg)
@@ -102,4 +108,8 @@ class AsyncRentalRepository(ABC):
 
     @abstractmethod
     async def _update(self, agg: RentalAggregate) -> None:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def _get_for_vm_id(self, agg: RentalAggregate) -> None:
         raise NotImplementedError
