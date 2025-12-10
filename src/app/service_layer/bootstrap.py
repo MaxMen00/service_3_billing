@@ -2,7 +2,12 @@
 from service_layer.messagebus import MessageBus
 from service_layer.uow_factory import UoWFactory
 from service_layer.handlers import commands, events
-from domain.events.rental import RentalCreated, RentalEnded, RentalCreationFailed
+from domain.events.rental import (
+    RentalCreated,
+    RentalEnded,
+    RentalCreationFailed,
+    RentalCompleted,
+)
 from domain.events.user_limit import (
     SlotsReserved,
     UserLimitCreated,
@@ -15,6 +20,8 @@ from domain.commands.base import (
     CreateReservationCommand,
     CreateUserLimitCommand,
     CreateTemporaryLimitCommand,
+    CancelRentalForVmIDCommand,
+    StopRentalForVmIDCommand,
 )
 
 
@@ -31,8 +38,12 @@ def create_message_bus(
         CompleteRentalCommand: commands.complete_rental,
         CancelRentalCommand: commands.cancel_rental,
         FailedRentalCommand: commands.fail_rental,
+        # saga compensation step 2
+        CancelRentalForVmIDCommand: commands.cancel_rental_for_vm_id,
         # temporary limit
         CreateTemporaryLimitCommand: commands.create_temporary_limit,
+        # SAGA destroy vm
+        StopRentalForVmIDCommand: commands.stop_rental_for_vm_id,
         # cmd.CancelRentalCommand: commands.cancel_rental,
         # cmd.ReserveSlotsCommand: commands.reserve_slots,
         # cmd.ReleaseSlotsCommand: commands.release_slots,
@@ -51,10 +62,14 @@ def create_message_bus(
             events.publish_rental_sucscess,
         ],
         RentalEnded: [events.rental_ended],
-        RentalCreationFailed: [events.rental_creation_failed],
+        RentalCreationFailed: [
+            events.rental_creation_failed,
+            events.notify_rental_creation_failed,
+        ],
         # any
         SlotsReserved: [events.slots_reserved],
         TemporaryLimitAdded: [events.temporary_limit_created],
+        RentalCompleted: [events.log_rental_completed, events.notify_rental_completed],
         # evt.SlotsReserved: [
         #     events.log_slots_reserved,
         # ],

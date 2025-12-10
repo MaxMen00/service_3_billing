@@ -78,3 +78,9 @@ class RentalCreationFailed(DomainEvent):
 class RentalCloseFailed(DomainEvent):
     rental_id: RentalId
     reason: OperationReason
+
+
+@dataclass(kw_only=True, frozen=True)
+class RentalCloseForVmIdFailed(DomainEvent):
+    vm_id: VMId
+    reason: OperationReason

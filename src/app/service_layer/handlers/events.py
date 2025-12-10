@@ -1,6 +1,11 @@
 # service_layer/handlers/events.py
 import logging
-from domain.events.rental import RentalCreated, RentalEnded, RentalCreationFailed
+from domain.events.rental import (
+    RentalCreated,
+    RentalEnded,
+    RentalCreationFailed,
+    RentalCompleted,
+)
 from domain.events.user_limit import (
     SlotsReserved,
     UserLimitCreated,
@@ -14,7 +19,13 @@ from service_layer.uow import AsyncAbstractBillingUoW
 
 from adapters.kafka.producers import get_event_publisher
 
-from adapters.kafka.schemas import SlotsReservedEvent, RentalSuccesEvent
+from adapters.kafka.schemas import (
+    SlotsReservedEvent,
+    RentalSuccesEvent,
+    RentalSuccesEventData,
+    RentalFailedEventData,
+    RentalFailedEvent,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -52,10 +63,12 @@ async def publish_rental_sucscess(event: RentalCreated, uow) -> None:
     )
     publisher = await get_event_publisher()
     pub_event = RentalSuccesEvent(
-        user_id=str(event.user_id.value),
-        vm_id=str(event.vm_id.value),
-        rental_id=str(event.rental_id.value),
-        message_name="RentalCreated",
+        data=RentalSuccesEventData(
+            user_id=str(event.user_id.value),
+            vm_id=str(event.vm_id.value),
+            rental_id=str(event.rental_id.value),
+            message_name="RentalCreated",
+        ),
     )
     await publisher.publish_rental_created(pub_event)
 
@@ -108,6 +121,18 @@ async def rental_creation_failed(event: RentalCreationFailed, uow) -> None:
     )
 
 
+async def notify_rental_creation_failed(event: RentalCreationFailed, uow) -> None:
+    publisher = await get_event_publisher()
+    pub_event = RentalFailedEvent(
+        data=RentalFailedEventData(
+            user_id=str(event.user_id.value),
+            vm_id=str(event.vm_id.value),
+            message_name="RentalCreatedFailed",
+        )
+    )
+    await publisher.publish_rental_created_failed(pub_event)
+
+
 async def rental_ended(
     event: RentalEnded,
     uow: AsyncAbstractBillingUoW,
@@ -128,6 +153,25 @@ async def temporary_limit_created(
     """Логирование создания временного пользовательского лимита"""
     logger.info(
         f"User temporary limit created for user {event.user_id}, user limit {event.additional_limit}, limit_id {event.temporary_limit_id}"
+    )
+
+
+async def log_rental_completed(
+    event: RentalCompleted, uow: AsyncAbstractBillingUoW
+) -> None:
+    """Логирование завершения аренды"""
+    logger.info(
+        f"Rental :{event.rental_id} for user {event.user_id} for vm {event.vm_id} completed"
+    )
+
+
+async def notify_rental_completed(
+    event: RentalCompleted, uow: AsyncAbstractBillingUoW
+) -> None:
+    """Уведомление о завершения аренды"""
+    # TODO добавить евент в кафку в сервис нотификации
+    logger.info(
+        f"Rental :{event.rental_id} for user {event.user_id} for vm {event.vm_id} completed"
     )
 
 

@@ -7,15 +7,19 @@ from domain.commands.base import (
     StartRentalCommand,
     CompleteRentalCommand,
     CancelRentalCommand,
+    CancelRentalForVmIDCommand,
     FailedRentalCommand,
     CreateReservationCommand,
     CreateUserLimitCommand,
     CreateTemporaryLimitCommand,
+    StopRentalForVmIDCommand,
 )
 
 from domain.value_objects.base import UserId, VMId, CostPerHour, LimitValue
 
 from service_layer.uow import AsyncAbstractBillingUoW
+
+from utils.time import get_current_utc_time
 
 # user_limits handlers
 
@@ -56,6 +60,22 @@ async def cancel_rental(
 ) -> None:
     service = RentalDomainService(uow=uow)
     await service.cancel_rental(rental_id=command.rental_id, reason=command.reason)
+
+
+async def cancel_rental_for_vm_id(
+    command: CancelRentalForVmIDCommand, uow: AsyncAbstractBillingUoW
+) -> None:
+    service = RentalDomainService(uow=uow)
+    await service.cancel_rental_for_vm_id(vm_id=command.vm_id, reason=command.reason)
+
+
+async def stop_rental_for_vm_id(
+    command: StopRentalForVmIDCommand, uow: AsyncAbstractBillingUoW
+) -> None:
+    service = RentalDomainService(uow=uow)
+    await service.complete_rental_for_vm_id(
+        vm_id=command.vm_id, end_time=get_current_utc_time()
+    )
 
 
 async def fail_rental(

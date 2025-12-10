@@ -29,12 +29,42 @@ class SlotsReservedEvent(BaseEvent):
     reservation_id: str
 
 
-class RentalSuccesEvent(BaseEvent):
+class RentalSuccesEventData(BaseEvent):
     user_id: str
     vm_id: str
     rental_id: str
 
 
+class RentalSuccesEvent(BaseMessage):
+    event_name: str = "RentalCreated"
+    data: RentalSuccesEventData
+
+
+class RentalFailedEventData(BaseMessage):
+    user_id: str
+    vm_id: str
+
+
+class RentalFailedEvent(BaseMessage):
+    event_name: str = "RentalCreatedFailed"
+    data: RentalFailedEventData
+
+
+class CreateUserLimits(BaseEvent):
+    user_id: str
+
+
+class CancelRental(BaseMessage):
+    vm_id: str
+
+
+class StopRental(BaseMessage):
+    vm_id: str
+
+
 COMMAND_TYPES = {
     "ReserveSlots": CreateReservationMessage,
+    "CreateUserLimit": CreateUserLimits,
+    "CancelRental": CancelRental,
+    "StopRental": StopRental,
 }

@@ -55,6 +55,18 @@ class CancelRentalCommand(Command):
 
 
 @dataclass(kw_only=True, frozen=True)
+class CancelRentalForVmIDCommand(Command):
+    vm_id: VMId
+    reason: OperationReason
+
+
+@dataclass(kw_only=True, frozen=True)
+class StopRentalForVmIDCommand(Command):
+    vm_id: VMId
+    reason: OperationReason
+
+
+@dataclass(kw_only=True, frozen=True)
 class FailedRentalCommand(Command):
     rental_id: RentalId
     reason: OperationReason

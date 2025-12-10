@@ -157,7 +157,7 @@ class UserLimitsAggregate:
         self._reservation_history.append(reservation)
         del self._reservations[vm_id]
 
-        self.version += 1
+        # self.version += 1
 
         self._events.append(
             SlotsCommitted(user_id=self.user_id, vm_id=vm_id, slots=reservation.slots)

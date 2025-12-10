@@ -16,7 +16,11 @@ from domain.aggregates.rental import RentalAggregate
 from service_layer.uow import AsyncAbstractBillingUoW
 from domain.services.user_limits_service import UserLimitsDomainService
 from domain.exceptions.base import DomainException
-from domain.events.rental import RentalCreationFailed, RentalCloseFailed
+from domain.events.rental import (
+    RentalCreationFailed,
+    RentalCloseFailed,
+    RentalCloseForVmIdFailed,
+)
 
 
 class RentalDomainService:
@@ -98,6 +102,34 @@ class RentalDomainService:
             self.uow.add_failed_event(event)
             return  # noqa TODO
 
+    async def complete_rental_for_vm_id(self, vm_id: VMId, end_time: datetime) -> None:
+        """Завершение аренды"""
+        try:
+            async with self.uow:
+                rental = await self.uow.rentals.get_for_vm_id(vm_id)
+                if not rental:
+                    raise ValueError("Rental not found")
+
+                rental.complete(end_time)
+                await self.uow.rentals.update(rental)
+
+                await self.uow.commit()
+        except DomainException as exc:
+            event = RentalCloseForVmIdFailed(
+                vm_id=vm_id,
+                reason=OperationReason(f"Domain error: {exc}"),
+            )
+            self.uow.add_failed_event(event)
+            return  # noqa TODO
+
+        except Exception as exc:
+            event = RentalCloseForVmIdFailed(
+                vm_id=vm_id,
+                reason=OperationReason(f"Infra error: {exc}"),
+            )
+            self.uow.add_failed_event(event)
+            return  # noqa TODO
+
     async def cancel_rental(self, rental_id: RentalId, reason: OperationReason) -> None:
         """Отмена аренды"""
         try:
@@ -121,6 +153,38 @@ class RentalDomainService:
         except Exception as exc:
             event = RentalCloseFailed(
                 rental_id=rental_id,
+                reason=OperationReason(f"Infra error: {exc}"),
+            )
+            self.uow.add_failed_event(event)
+            return  # noqa TODO
+
+    async def cancel_rental_for_vm_id(
+        self, vm_id: VMId, reason: OperationReason
+    ) -> None:
+        """Отмена аренды"""
+        try:
+            async with self.uow:
+                rental = await self.uow.rentals.get_for_vm_id(vm_id)
+                if not rental:
+                    raise ValueError("Rental not found")
+
+                rental_id = rental.rental_id
+
+                rental.cancel(reason)
+                await self.uow.rentals.update(rental)
+                await self.uow.commit()
+
+        except DomainException as exc:
+            event = RentalCloseForVmIdFailed(
+                vm_id=vm_id,
+                reason=OperationReason(f"Infra error: {exc}"),
+            )
+            self.uow.add_failed_event(event)
+            return  # noqa TODO
+
+        except Exception as exc:
+            event = RentalCloseForVmIdFailed(
+                vm_id=vm_id,
                 reason=OperationReason(f"Infra error: {exc}"),
             )
             self.uow.add_failed_event(event)

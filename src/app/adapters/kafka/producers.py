@@ -3,7 +3,7 @@ from faststream import Context, ContextRepo
 from faststream.kafka import KafkaBroker
 from typing import Optional
 
-from .schemas import SlotsReservedEvent, RentalSuccesEvent
+from .schemas import SlotsReservedEvent, RentalSuccesEvent, RentalFailedEvent
 
 
 class EventPublisher:
@@ -34,6 +34,9 @@ class EventPublisher:
 
     async def publish_rental_created(self, event: RentalSuccesEvent):
         await self._publish(event, "billing.service.events", b"RentalCreated")
+
+    async def publish_rental_created_failed(self, event: RentalFailedEvent):
+        await self._publish(event, "billing.service.events", b"RentalCreatedFailed")
 
     # async def publish_vm_ready_for_creation(self, event: VmReadyForCreationEvent):
     #     await self._publish(event, "vm.service.events")

@@ -17,7 +17,10 @@ from domain.value_objects.base import (
 )
 from domain.exceptions.base import DomainException
 from domain.aggregates.user_limit import UserLimitsAggregate
+
 from domain.events.user_limit import ReservationCancellationFailed
+from domain.events.rental import RentalCreationFailed
+
 from service_layer.uow import AsyncAbstractBillingUoW
 
 
@@ -60,26 +63,54 @@ class UserLimitsDomainService:
         self, user_id: UserId, vm_id: VMId, slots: LimitValue
     ) -> None:
         """Резервирование слотов перед созданием VM"""
-        async with self.uow:
-            user_limits = await self.uow.user_limits.get(user_id)
-            if not user_limits:
-                user_limits = UserLimitsAggregate(user_id)
+        try:
+            async with self.uow:
+                user_limits = await self.uow.user_limits.get(user_id)
+                if not user_limits:
+                    user_limits = UserLimitsAggregate(user_id)
 
-            user_limits.reserve_for_vm(vm_id, slots)
-
-            await self.uow.user_limits.update(user_limits)
-            await self.uow.commit()
+                user_limits.reserve_for_vm(vm_id, slots)
+                await self.uow.user_limits.update(user_limits)
+                await self.uow.commit()
+        except DomainException as exc:
+            event = RentalCreationFailed(
+                user_id=user_id,
+                vm_id=vm_id,
+                reason=OperationReason(f"Domain error: {exc}"),
+            )
+            self.uow.add_failed_event(event)
+            # raise
+            return  # noqa TODO
+        except Exception as exc:
+            event = RentalCreationFailed(
+                user_id=user_id,
+                vm_id=vm_id,
+                reason=OperationReason(f"Infra error: {exc}"),
+            )
+            self.uow.add_failed_event(event)
+            # raise
+            return  # noqa TODO
 
     async def commit_reservation(self, user_id: UserId, vm_id: VMId) -> None:
         """Подтверждение резервации после успешного создания VM"""
-        async with self.uow:
-            user_limits = await self.uow.user_limits.get(user_id)
-            if not user_limits:
-                raise ValueError("User limits not found")
+        try:
+            async with self.uow:
+                user_limits = await self.uow.user_limits.get(user_id)
+                if not user_limits:
+                    raise ValueError("User limits not found")
 
-            user_limits.commit_reservation(vm_id)
-            await self.uow.user_limits.update(user_limits)
-            await self.uow.commit()
+                user_limits.commit_reservation(vm_id)
+                await self.uow.user_limits.update(user_limits)
+                await self.uow.commit()
+        except DomainException as exc:
+            event = RentalCreationFailed(
+                user_id=user_id,
+                vm_id=vm_id,
+                reason=OperationReason(f"Domain error: {exc}"),
+            )
+            self.uow.add_failed_event(event)
+            # raise
+            return  # noqa TODO
 
     # TODO this logic exit in user_limits_aggregate, relase this logic to EDA, rental service publish event -> user_limits_service subscribe event
     async def release_slots(
