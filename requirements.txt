@@ -1,6 +1,11 @@
 asyncpg
 asyncio
 
-
-#delete
 pytest
+faststream[kafka]
+
+pydantic
+
+#entrypoints
+fastapi
+uvicorn[standard]
